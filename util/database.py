@@ -6,6 +6,7 @@ import time
 Database = TinyDB(os.getenv("DB_PATH", "db.json"))
 roles_table = Database.table("roles")
 message_table = Database.table("message")
+schedules_table = Database.table("schedules")
 
 
 def set_configured_message(
@@ -146,4 +147,72 @@ def delete_role_association(
         & (Row.message_id == message_id)
         & (Row.emoji == emoji)
     )
+    return len(removed) > 0
+
+
+# --- Schedule functions ---
+
+
+def add_schedule(
+    guild_id: int, channel_id: int, interval_seconds: int, message_text: str
+) -> int:
+    """Add a recurring schedule. Returns the TinyDB document ID."""
+    return schedules_table.insert(
+        {
+            "guild_id": guild_id,
+            "channel_id": channel_id,
+            "interval_seconds": interval_seconds,
+            "message_text": message_text,
+            "next_run": time.time() + interval_seconds,
+        }
+    )
+
+
+def get_schedules(guild_id: int) -> list[dict]:
+    """Return all schedules for a guild."""
+    Row = Query()
+    results = schedules_table.search(Row.guild_id == guild_id)
+    return [
+        {
+            "doc_id": r.doc_id,
+            "channel_id": r["channel_id"],
+            "interval_seconds": r["interval_seconds"],
+            "message_text": r["message_text"],
+            "next_run": r["next_run"],
+        }
+        for r in results
+    ]
+
+
+def get_all_due_schedules() -> list[dict]:
+    """Return all schedules across all guilds that are due now."""
+    now = time.time()
+    Row = Query()
+    results = schedules_table.search(Row.next_run <= now)
+    return [
+        {
+            "doc_id": r.doc_id,
+            "guild_id": r["guild_id"],
+            "channel_id": r["channel_id"],
+            "interval_seconds": r["interval_seconds"],
+            "message_text": r["message_text"],
+        }
+        for r in results
+    ]
+
+
+def advance_schedule(doc_id: int) -> None:
+    """Move a schedule's next_run forward by its interval."""
+    row = schedules_table.get(doc_id=doc_id)
+    if row is None:
+        return
+    schedules_table.update(
+        {"next_run": time.time() + row["interval_seconds"]},
+        doc_ids=[doc_id],
+    )
+
+
+def delete_schedule(doc_id: int) -> bool:
+    """Delete a schedule by its document ID."""
+    removed = schedules_table.remove(doc_ids=[doc_id])
     return len(removed) > 0

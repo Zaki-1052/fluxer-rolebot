@@ -40,6 +40,9 @@ class Util(Cog):
             f"`{prefix}editmessage [message_link] <text>` - Edit a role react message (admin only).\n"
             f"`{prefix}listmessages` - List all configured role react messages (admin only).\n"
             f"`{prefix}removemessage [link or ID]` - Remove a role react message and its associations (admin only).\n"
+            f"`{prefix}schedule <hours> <message>` - Schedule a recurring message in this channel (admin only).\n"
+            f"`{prefix}listschedules` - List all scheduled messages (admin only).\n"
+            f"`{prefix}unschedule <id>` - Remove a scheduled message (admin only).\n"
         )
         await ctx.reply(embed=make_embed(help_message))
 

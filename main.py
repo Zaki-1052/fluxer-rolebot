@@ -29,7 +29,7 @@ bot = fluxer.Bot(
     intents=fluxer.Intents.all(),
 )
 
-cogs = ["admin", "reaction_handling", "util"]
+cogs = ["admin", "reaction_handling", "scheduler", "util"]
 
 
 @bot.event
