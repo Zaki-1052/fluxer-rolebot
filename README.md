@@ -51,6 +51,9 @@ All commands currently require administrator permissions. The default prefix is 
 | `!removemessage [link or ID]`          | Remove a role react message and its associations (defaults to latest)   |
 | `!add @Role <emoji>`                   | Add an emoji-role association to the most recently configured message   |
 | `!remove <emoji>`                      | Remove an emoji-role association from the most recently configured message |
+| `!schedule <hours> <message>`          | Schedule a recurring message in the current channel                     |
+| `!listschedules`                       | List all scheduled messages                                             |
+| `!unschedule <id>`                     | Remove a scheduled message                                              |
 
 ## Environment Variables
 

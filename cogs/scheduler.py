@@ -53,7 +53,7 @@ class Scheduler(Cog):
             try:
                 await self.bot._http.send_message(
                     schedule["channel_id"],
-                    embed=make_embed(schedule["message_text"]),
+                    content=schedule["message_text"],
                 )
                 advance_schedule(schedule["doc_id"])
                 logger.info(
