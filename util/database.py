@@ -7,6 +7,7 @@ Database = TinyDB(os.getenv("DB_PATH", "db.json"))
 roles_table = Database.table("roles")
 message_table = Database.table("message")
 schedules_table = Database.table("schedules")
+anon_table = Database.table("anon")
 
 
 def set_configured_message(
@@ -215,4 +216,38 @@ def advance_schedule(doc_id: int) -> None:
 def delete_schedule(doc_id: int) -> bool:
     """Delete a schedule by its document ID."""
     removed = schedules_table.remove(doc_ids=[doc_id])
+    return len(removed) > 0
+
+
+# --- Anon channel functions ---
+
+
+def set_anon_channel(guild_id: int, channel_id: int) -> None:
+    """Store the anonymous posting channel for a guild (one per guild)."""
+    Row = Query()
+    anon_table.upsert(
+        {"guild_id": guild_id, "channel_id": channel_id},
+        Row.guild_id == guild_id,
+    )
+
+
+def get_anon_channel(guild_id: int) -> int | None:
+    """Return the anon channel ID for a guild, or None."""
+    Row = Query()
+    results = anon_table.search(Row.guild_id == guild_id)
+    return results[0]["channel_id"] if results else None
+
+
+def get_all_anon_channels() -> list[dict]:
+    """Return all configured anon channels across all guilds."""
+    return [
+        {"guild_id": r["guild_id"], "channel_id": r["channel_id"]}
+        for r in anon_table.all()
+    ]
+
+
+def delete_anon_channel(guild_id: int) -> bool:
+    """Remove the anon channel config for a guild."""
+    Row = Query()
+    removed = anon_table.remove(Row.guild_id == guild_id)
     return len(removed) > 0

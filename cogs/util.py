@@ -44,6 +44,11 @@ class Util(Cog):
             f"`{prefix}listschedules` - List all scheduled messages (admin only).\n"
             f"`{prefix}unschedule <id>` - Remove a scheduled message (admin only).\n"
             f"`{prefix}embed <json or key=value>` - Send a rich embed in the current channel.\n"
+            f"`{prefix}anonsetup` - Set the current channel as the anonymous posting channel (admin only).\n"
+            f"`{prefix}anonremove` - Remove the anonymous posting channel (admin only).\n"
+            f"`{prefix}anonhelp` - Show help for anonymous posting.\n"
+            f"`/anon <message>` - Post anonymously in the anon channel (web/desktop).\n"
+            f"**DM me** a message - Post anonymously (all clients, recommended).\n"
         )
         await ctx.reply(embed=make_embed(help_message))
 
