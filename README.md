@@ -40,7 +40,7 @@ The bot stores data in a `data/` directory mounted as a volume. See the [Makefil
 
 ## Commands
 
-All commands currently require administrator permissions. The default prefix is `!` (configurable via `COMMAND_PREFIX`).
+Most commands require administrator permissions. The default prefix is `!` (configurable via `COMMAND_PREFIX`).
 
 | Command                                | Description                                                             |
 | -------------------------------------- | ----------------------------------------------------------------------- |
@@ -54,6 +54,40 @@ All commands currently require administrator permissions. The default prefix is 
 | `!schedule <hours> <message>`          | Schedule a recurring message in the current channel                     |
 | `!listschedules`                       | List all scheduled messages                                             |
 | `!unschedule <id>`                     | Remove a scheduled message                                              |
+| `!embed <json or key=value>`           | Send a rich embed in the current channel (all users)                    |
+
+### Embed Command
+
+The `!embed` command lets any user send a rich embed. It supports two input formats.
+
+**JSON mode** — pass a JSON object directly:
+
+```
+!embed {"title":"Hello","description":"World","color":"#5865f2"}
+```
+
+**Key=value mode** — write `key=value` pairs separated by spaces. Multi-word values run until the next key:
+
+```
+!embed title=Hello World description=A short description color=#ff0000
+```
+
+**Supported fields:**
+
+| Field         | Value format                                                                 |
+| ------------- | ---------------------------------------------------------------------------- |
+| `title`       | Text                                                                         |
+| `description` | Text                                                                         |
+| `color`       | `#hex`, `0xhex`, plain hex, or decimal integer                               |
+| `url`         | URL                                                                          |
+| `timestamp`   | ISO 8601 string                                                              |
+| `footer`      | Text (key=value) or `{"text":"...","icon_url":"..."}` (JSON)                 |
+| `image`       | URL (key=value) or `{"url":"..."}` (JSON)                                    |
+| `thumbnail`   | URL (key=value) or `{"url":"..."}` (JSON)                                    |
+| `author`      | Text (key=value) or `{"name":"...","url":"...","icon_url":"..."}` (JSON)     |
+| `fields`      | JSON array: `[{"name":"A","value":"B","inline":true}]`                       |
+
+At least one of `title` or `description` is required.
 
 ## Environment Variables
 
