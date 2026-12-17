@@ -55,18 +55,33 @@ Most commands require administrator permissions. The default prefix is `!` (conf
 | `!listschedules`                       | List all scheduled messages                                             |
 | `!unschedule <id>`                     | Remove a scheduled message                                              |
 | `!embed <json or key=value>`           | Send a rich embed in the current channel (all users)                    |
+| `!anonsetup`                           | Set the current channel as the anonymous posting channel (admin)        |
+| `!anonremove`                          | Remove the anonymous posting channel (admin)                            |
+| `!anonhelp`                            | Show help for anonymous posting (all users)                             |
+| `/anon <message>`                      | Post anonymously in the anon channel (web/desktop)                      |
+| DM the bot                             | Post anonymously (all clients, recommended)                             |
+
+### Anonymous posting
+
+An admin runs `!anonsetup` in a channel to make it the anonymous channel. After that, anyone can post anonymously.
+
+**DM the bot** with your message. The bot posts it in the anon channel under a random pseudonym like `anon482913`. This is the safest method: works on every client, and no typing indicator ever appears in the anon channel.
+
+**Type `/anon <message>` in the anon channel.** The bot deletes your message and reposts it via webhook under a random pseudonym. On web and desktop, the fluxer client suppresses typing indicators for input starting with `/`, so nobody sees you type. **On mobile, typing indicators still show your name.** Use the DM method on mobile.
+
+Each message gets a different random ID. The bot stores nothing about who sent what. The only thing in the database is which channel is the anon channel.
 
 ### Embed Command
 
 The `!embed` command lets any user send a rich embed. It supports two input formats.
 
-**JSON mode** — pass a JSON object directly:
+**JSON mode:** pass a JSON object directly:
 
 ```
 !embed {"title":"Hello","description":"World","color":"#5865f2"}
 ```
 
-**Key=value mode** — write `key=value` pairs separated by spaces. Multi-word values run until the next key:
+**Key=value mode:** write `key=value` pairs separated by spaces. Multi-word values run until the next key:
 
 ```
 !embed title=Hello World description=A short description color=#ff0000
