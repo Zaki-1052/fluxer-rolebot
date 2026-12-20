@@ -30,6 +30,13 @@ class Anon(Cog):
         super().__init__(bot)
         self._webhook_cache: dict[int, dict] = {}
         self._pending: dict[int, tuple[str, dict[str, dict], asyncio.TimerHandle]] = {}
+        self._expired: set[int] = set()
+
+    def _expire_picker(self, user_id: int):
+        # Keep only the user ID until their next DM, never the message or choices.
+        _, _, timer = self._pending.pop(user_id)
+        timer.cancel()
+        self._expired.add(user_id)
 
     async def _get_or_create_webhook(self, channel_id: int) -> dict | None:
         if channel_id in self._webhook_cache:
@@ -124,18 +131,27 @@ class Anon(Cog):
 
             user_id = ctx.author.id
             pending = self._pending.get(user_id)
+            if pending and asyncio.get_running_loop().time() >= pending[2].when():
+                self._expire_picker(user_id)
+                pending = None
+
+            if user_id in self._expired:
+                self._expired.remove(user_id)
+                if text.isdecimal() or text.lower() == "cancel":
+                    await ctx.reply(embed=make_embed("Selection expired. Nothing posted. Send your message again."))
+                    return
+
             if pending:
                 original, choices, timer = pending
-                expired = asyncio.get_running_loop().time() >= timer.when()
-                if not expired and text.lower() != "cancel" and text not in choices:
+                if text.lower() != "cancel" and text not in choices:
                     await ctx.reply(embed=make_embed("Reply with a listed number or cancel."))
                     return
 
                 # Consume before awaiting membership checks or posting.
                 del self._pending[user_id]
                 timer.cancel()
-                if expired or text.lower() == "cancel":
-                    await ctx.reply(embed=make_embed("Selection expired." if expired else "Cancelled."))
+                if text.lower() == "cancel":
+                    await ctx.reply(embed=make_embed("Cancelled."))
                     return
 
                 selected = choices[text]
@@ -168,7 +184,7 @@ class Anon(Cog):
             lines = [f"Reply with a number or cancel within {PICK_TIMEOUT} seconds:\n"]
             for i, entry in choices.items():
                 lines.append(f"{i}. <#{entry['channel_id']}> (server `{entry['guild_id']}`)")
-            timer = asyncio.get_running_loop().call_later(PICK_TIMEOUT, self._pending.pop, user_id, None)
+            timer = asyncio.get_running_loop().call_later(PICK_TIMEOUT, self._expire_picker, user_id)
             self._pending[user_id] = request = (text, choices, timer)
             try:
                 await ctx.reply(embed=make_embed("\n".join(lines)))
@@ -250,3 +266,4 @@ class Anon(Cog):
 
 async def setup(bot: fluxer.Bot):
     await bot.add_cog(Anon(bot))
+

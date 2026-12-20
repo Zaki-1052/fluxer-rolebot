@@ -75,12 +75,15 @@ class AnonDM(unittest.IsolatedAsyncioTestCase):
         self.post.assert_not_awaited()
         self.assertFalse(self.cog._pending)
 
-    async def test_timeout_without_another_dm(self):
+    async def expire_picker(self):
         with patch.dict(self.cog.on_message.__globals__, PICK_TIMEOUT=0):
             await self.dm("secret")
             await asyncio.sleep(0)
             await asyncio.sleep(0)
         self.assertFalse(self.cog._pending)
+
+    async def test_timeout_without_another_dm(self):
+        await self.expire_picker()
         self.post.assert_not_awaited()
 
     async def test_failed_prompt_and_failed_post(self):
@@ -92,3 +95,20 @@ class AnonDM(unittest.IsolatedAsyncioTestCase):
         reply = await self.dm("1")
         self.assertIn("Failed", reply.await_args.kwargs["embed"])
         self.assertFalse(self.cog._pending)
+
+    async def test_late_reply_after_losing_a_server(self):
+        await self.expire_picker()
+        self.channels.pop()
+        reply = await self.dm("2")
+        self.post.assert_not_awaited()
+        self.assertIn("expired", reply.await_args.kwargs["embed"])
+        await self.dm("2")
+        self.post.assert_awaited_once_with(11, "2")
+
+    async def test_expired_picker_allows_fresh_text_and_other_users(self):
+        await self.expire_picker()
+        self.channels.pop()
+        await self.dm("1", user=8)
+        self.post.assert_awaited_once_with(11, "1")
+        await self.dm("fresh")
+        self.post.assert_awaited_with(11, "fresh")
