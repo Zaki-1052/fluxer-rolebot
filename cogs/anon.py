@@ -1,4 +1,5 @@
 # cogs/anon.py
+import asyncio
 import random
 import logging
 
@@ -17,6 +18,7 @@ from util.embed import make_embed
 logger = logging.getLogger(__name__)
 
 ANON_PREFIX = "/anon "
+PICK_TIMEOUT = 60
 
 
 def make_anon_id() -> str:
@@ -27,6 +29,7 @@ class Anon(Cog):
     def __init__(self, bot: fluxer.Bot):
         super().__init__(bot)
         self._webhook_cache: dict[int, dict] = {}
+        self._pending: dict[int, tuple[str, dict[str, dict], asyncio.TimerHandle]] = {}
 
     async def _get_or_create_webhook(self, channel_id: int) -> dict | None:
         if channel_id in self._webhook_cache:
@@ -119,7 +122,33 @@ class Anon(Cog):
             if text.startswith("!"):
                 return
 
-            matches = await self._find_anon_guilds_for_user(ctx.author.id)
+            user_id = ctx.author.id
+            pending = self._pending.get(user_id)
+            if pending:
+                original, choices, timer = pending
+                expired = asyncio.get_running_loop().time() >= timer.when()
+                if not expired and text.lower() != "cancel" and text not in choices:
+                    await ctx.reply(embed=make_embed("Reply with a listed number or cancel."))
+                    return
+
+                # Consume before awaiting membership checks or posting.
+                del self._pending[user_id]
+                timer.cancel()
+                if expired or text.lower() == "cancel":
+                    await ctx.reply(embed=make_embed("Selection expired." if expired else "Cancelled."))
+                    return
+
+                selected = choices[text]
+                if selected not in await self._find_anon_guilds_for_user(user_id):
+                    await ctx.reply(embed=make_embed("That destination is no longer available. Nothing posted."))
+                    return
+                matches = [selected]
+                text = original
+            else:
+                matches = await self._find_anon_guilds_for_user(user_id)
+                if user_id in self._pending:
+                    await ctx.reply(embed=make_embed("Finish the previous selection first."))
+                    return
 
             if not matches:
                 await ctx.reply(embed=make_embed(
@@ -135,10 +164,19 @@ class Anon(Cog):
                     await ctx.reply(embed=make_embed("Failed to post. The anon channel may be misconfigured."))
                 return
 
-            lines = ["You're in multiple servers with anon channels. Reply with the number:\n"]
-            for i, entry in enumerate(matches, 1):
+            choices = {str(i): entry for i, entry in enumerate(matches, 1)}
+            lines = [f"Reply with a number or cancel within {PICK_TIMEOUT} seconds:\n"]
+            for i, entry in choices.items():
                 lines.append(f"{i}. <#{entry['channel_id']}> (server `{entry['guild_id']}`)")
-            await ctx.reply(embed=make_embed("\n".join(lines)))
+            timer = asyncio.get_running_loop().call_later(PICK_TIMEOUT, self._pending.pop, user_id, None)
+            self._pending[user_id] = request = (text, choices, timer)
+            try:
+                await ctx.reply(embed=make_embed("\n".join(lines)))
+            except (Exception, asyncio.CancelledError):
+                timer.cancel()
+                if self._pending.get(user_id) is request:
+                    del self._pending[user_id]
+                raise
 
     @Cog.command()
     async def anonsetup(self, ctx: fluxer.Message):
