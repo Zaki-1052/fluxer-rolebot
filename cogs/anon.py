@@ -164,8 +164,7 @@ class Anon(Cog):
         await ctx.reply(embed=make_embed(
             f"<#{ctx.channel_id}> is now the anonymous channel.\n\n"
             "**How to post anonymously:**\n"
-            "• **DM me** your message (works on all clients, definitely fully anonymous)\n"
-            "• Type `/anon <message>` in this channel (only on web/desktop, mobile has typing indicators)"
+            "**DM me** (the bot) your message\n"
         ))
 
     @Cog.command()
@@ -199,9 +198,6 @@ class Anon(Cog):
             f"{channel_line}\n\n"
             "**How to post:**\n"
             "1. **DM me** (the bot) with your message, and I'll post it here anonymously. "
-            "This is the safest way and works everywhere (including mobile).\n"
-            "2. Type `/anon <message>` in this anon channel, which only works on web/desktop. "
-            "Warning: On mobile, typing indicators will still show your icon/user.\n\n"
             "Each message gets a randomly-generated ID like `anon482913`. "
             "Nothing is stored in a database or logged, so no one can see who you are.\n\n"
             "**Admin commands:**\n"
