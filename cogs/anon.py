@@ -164,8 +164,8 @@ class Anon(Cog):
         await ctx.reply(embed=make_embed(
             f"<#{ctx.channel_id}> is now the anonymous channel.\n\n"
             "**How to post anonymously:**\n"
-            "• **DM me** your message (works on all clients, fully anonymous)\n"
-            "• Type `/anon <message>` in this channel (web/desktop only — mobile leaks typing indicators)"
+            "• **DM me** your message (works on all clients, definitely fully anonymous)\n"
+            "• Type `/anon <message>` in this channel (only on web/desktop, mobile has typing indicators)"
         ))
 
     @Cog.command()
@@ -198,15 +198,15 @@ class Anon(Cog):
             "**Anonymous Posting**\n\n"
             f"{channel_line}\n\n"
             "**How to post:**\n"
-            "1. **DM me** with your message — I'll post it anonymously. "
-            "This is the safest method and works on every client.\n"
-            "2. Type `/anon <message>` in the anon channel — works on web/desktop. "
-            "⚠️ On mobile, typing indicators may still show your name.\n\n"
-            "Each message gets a random ID like `anon482913`. "
-            "Nothing is stored — not even I can tell who sent what.\n\n"
+            "1. **DM me** (the bot) with your message, and I'll post it here anonymously. "
+            "This is the safest way and works everywhere (including mobile).\n"
+            "2. Type `/anon <message>` in this anon channel, which only works on web/desktop. "
+            "Warning: On mobile, typing indicators will still show your icon/user.\n\n"
+            "Each message gets a randomly-generated ID like `anon482913`. "
+            "Nothing is stored in a database or logged, so no one can see who you are.\n\n"
             "**Admin commands:**\n"
-            f"`{prefix}anonsetup` — Set the current channel as the anon channel\n"
-            f"`{prefix}anonremove` — Remove the anon channel"
+            f"`{prefix}anonsetup`: Set the current channel as the anon channel\n"
+            f"`{prefix}anonremove`: Remove the anon channel"
         ))
 
 
