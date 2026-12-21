@@ -1,5 +1,7 @@
 # cogs/anon.py
+import asyncio
 import random
+import re
 import logging
 
 import fluxer
@@ -9,18 +11,24 @@ from util.admin import is_admin
 from util.database import (
     delete_anon_channel,
     get_all_anon_channels,
-    get_anon_channel,
-    set_anon_channel,
+    get_anon_channels,
+    set_anon_channels,
 )
 from util.embed import make_embed
 
 logger = logging.getLogger(__name__)
 
 ANON_PREFIX = "/anon "
+SPOILER_RE = re.compile(r"\|\|(.+?)\|\|", re.DOTALL)
+CHANNEL_MENTION_RE = re.compile(r"<#(\d+)>")
 
 
 def make_anon_id() -> str:
     return f"anon{random.randint(100000, 999999)}"
+
+
+def strip_spoilers(text: str) -> str:
+    return SPOILER_RE.sub(r"\1", text)
 
 
 class Anon(Cog):
@@ -67,6 +75,13 @@ class Anon(Cog):
             logger.error(f"Failed to execute anon webhook: {e}")
             return False
 
+    async def _delayed_post(self, channel_id: int, text: str) -> None:
+        delay = random.randint(60, 180)
+        logger.info(f"Scheduling anon post in {delay}s to channel {channel_id}")
+        await asyncio.sleep(delay)
+        if not await self._post_anon(channel_id, text):
+            logger.error("Delayed anon post failed for channel %d", channel_id)
+
     async def _find_anon_guilds_for_user(self, user_id: int) -> list[dict]:
         """Find all guilds where this user is a member and an anon channel is configured."""
         all_anon = get_all_anon_channels()
@@ -91,15 +106,20 @@ class Anon(Cog):
         if self.bot._http is None:
             return
 
-        # --- In-channel /anon path ---
+        # --- Submission channel path ---
         if ctx.guild_id is not None and ctx.content.startswith(ANON_PREFIX):
-            anon_channel_id = get_anon_channel(ctx.guild_id)
-            if anon_channel_id is None or ctx.channel_id != anon_channel_id:
+            config = get_anon_channels(ctx.guild_id)
+            if config is None:
+                return
+            submit_id = config.get("submit_channel_id")
+            output_id = config["channel_id"]
+            if submit_id is None or ctx.channel_id != submit_id:
                 return
 
             text = ctx.content[len(ANON_PREFIX):].strip()
             if not text:
                 return
+            text = strip_spoilers(text)
 
             try:
                 await self.bot._http.delete_message(ctx.channel_id, ctx.id)
@@ -107,8 +127,7 @@ class Anon(Cog):
                 logger.error(f"Failed to delete original anon message: {e}")
                 return
 
-            if not await self._post_anon(anon_channel_id, text):
-                logger.error("Failed to post anonymous message via webhook")
+            asyncio.create_task(self._delayed_post(output_id, text))
             return
 
         # --- DM path ---
@@ -142,7 +161,7 @@ class Anon(Cog):
 
     @Cog.command()
     async def anonsetup(self, ctx: fluxer.Message):
-        """Designate the current channel as the anonymous posting channel for this server."""
+        """Set up anonymous posting: !anonsetup #submit-channel #output-channel"""
         if ctx.guild_id is None:
             await ctx.reply(embed=make_embed("This command can only be used in a server."))
             return
@@ -150,26 +169,46 @@ class Anon(Cog):
             await ctx.reply(embed=make_embed("You need administrator permissions to use this command."))
             return
 
-        set_anon_channel(ctx.guild_id, ctx.channel_id)
-
-        webhook = await self._get_or_create_webhook(ctx.channel_id)
-        if webhook is None:
+        mentions = CHANNEL_MENTION_RE.findall(ctx.content)
+        if len(mentions) < 2:
+            prefix = self.bot.command_prefix
             await ctx.reply(embed=make_embed(
-                "Set <#{0}> as the anon channel, but failed to create a webhook. "
-                "Make sure I have the Manage Webhooks permission.".format(ctx.channel_id)
+                f"Usage: `{prefix}anonsetup #submit-channel #output-channel`\n\n"
+                "The submit channel is where people type `/anon <message>`. "
+                "The output channel is where the bot posts it anonymously."
             ))
             return
 
-        logger.info(f"Anon channel set for guild {ctx.guild_id}: channel {ctx.channel_id}")
+        submit_channel_id = int(mentions[0])
+        output_channel_id = int(mentions[1])
+
+        set_anon_channels(ctx.guild_id, submit_channel_id, output_channel_id)
+
+        webhook = await self._get_or_create_webhook(output_channel_id)
+        if webhook is None:
+            await ctx.reply(embed=make_embed(
+                f"Saved <#{submit_channel_id}> → <#{output_channel_id}>, "
+                "but I couldn't create a webhook on the output channel. "
+                "Make sure I have Manage Webhooks permission there."
+            ))
+            return
+
+        logger.info(
+            f"Anon channels set for guild {ctx.guild_id}: "
+            f"submit={submit_channel_id}, output={output_channel_id}"
+        )
         await ctx.reply(embed=make_embed(
-            f"<#{ctx.channel_id}> is now the anonymous channel.\n\n"
-            "**How to post anonymously:**\n"
-            "**DM me** (the bot) your message\n"
+            f"Anonymous posting is live.\n\n"
+            f"**Submit channel:** <#{submit_channel_id}>\n"
+            f"**Output channel:** <#{output_channel_id}>\n\n"
+            "People type `/anon <message>` in the submit channel. "
+            "The bot deletes it and reposts anonymously in the output channel after a random delay (1-3 min).\n\n"
+            "DMs to the bot still work too."
         ))
 
     @Cog.command()
     async def anonremove(self, ctx: fluxer.Message):
-        """Remove the anonymous posting channel for this server."""
+        """Remove the anonymous posting channels for this server."""
         if ctx.guild_id is None:
             await ctx.reply(embed=make_embed("This command can only be used in a server."))
             return
@@ -177,32 +216,48 @@ class Anon(Cog):
             await ctx.reply(embed=make_embed("You need administrator permissions to use this command."))
             return
 
+        config = get_anon_channels(ctx.guild_id)
         if not delete_anon_channel(ctx.guild_id):
             await ctx.reply(embed=make_embed("No anonymous channel is configured for this server."))
             return
 
-        self._webhook_cache.pop(ctx.channel_id, None)
-        logger.info(f"Anon channel removed for guild {ctx.guild_id}")
-        await ctx.reply(embed=make_embed("Anonymous channel removed."))
+        if config:
+            self._webhook_cache.pop(config["channel_id"], None)
+            if config.get("submit_channel_id"):
+                self._webhook_cache.pop(config["submit_channel_id"], None)
+        logger.info(f"Anon channels removed for guild {ctx.guild_id}")
+        await ctx.reply(embed=make_embed("Anonymous posting disabled. Both channels cleared."))
 
     @Cog.command()
     async def anonhelp(self, ctx: fluxer.Message):
         """Show help for anonymous posting."""
         prefix = self.bot.command_prefix
 
-        anon_channel_id = get_anon_channel(ctx.guild_id) if ctx.guild_id else None
-        channel_line = f"Anon channel: <#{anon_channel_id}>" if anon_channel_id else "No anon channel configured."
+        config = get_anon_channels(ctx.guild_id) if ctx.guild_id else None
+        if config:
+            submit_id = config.get("submit_channel_id")
+            output_id = config["channel_id"]
+            if submit_id:
+                channel_line = f"Submit in <#{submit_id}>, posts appear in <#{output_id}>"
+            else:
+                channel_line = f"Output channel: <#{output_id}>"
+        else:
+            channel_line = "No anon channels configured."
 
         await ctx.reply(embed=make_embed(
-            "**Anonymous Posting**\n\n"
+            "**Anonymous posting**\n\n"
             f"{channel_line}\n\n"
-            "**How to post:**\n"
-            "1. **DM me** (the bot) with your message, and I'll post it here anonymously. "
-            "Each message gets a randomly-generated ID like `anon482913`. "
-            "Nothing is stored in a database or logged, so no one can see who you are.\n\n"
+            "**Two ways to post:**\n"
+            "1. Type `/anon <message>` in the submit channel. The bot deletes your message "
+            "and reposts it in the output channel after a random 1-3 minute delay. "
+            "Spoiler bars are optional and get stripped automatically.\n"
+            "2. **DM the bot** directly. Your message goes to the output channel instantly. "
+            "This is the safest option (no typing indicator, no message flash).\n\n"
+            "Each message gets a random ID like `anon482913`. "
+            "The bot doesn't store who sent what.\n\n"
             "**Admin commands:**\n"
-            f"`{prefix}anonsetup`: Set the current channel as the anon channel\n"
-            f"`{prefix}anonremove`: Remove the anon channel"
+            f"`{prefix}anonsetup #submit #output` — configure both channels\n"
+            f"`{prefix}anonremove` — disable anonymous posting"
         ))
 
 

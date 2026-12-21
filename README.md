@@ -55,21 +55,25 @@ Most commands require administrator permissions. The default prefix is `!` (conf
 | `!listschedules`                       | List all scheduled messages                                             |
 | `!unschedule <id>`                     | Remove a scheduled message                                              |
 | `!embed <json or key=value>`           | Send a rich embed in the current channel (all users)                    |
-| `!anonsetup`                           | Set the current channel as the anonymous posting channel (admin)        |
-| `!anonremove`                          | Remove the anonymous posting channel (admin)                            |
+| `!anonsetup #submit #output`           | Configure the submit and output channels for anonymous posting (admin)  |
+| `!anonremove`                          | Disable anonymous posting (admin)                                       |
 | `!anonhelp`                            | Show help for anonymous posting (all users)                             |
-| `/anon <message>`                      | Post anonymously in the anon channel (web/desktop)                      |
-| DM the bot                             | Post anonymously (all clients, recommended)                             |
+| `/anon <message>`                      | Post anonymously via the submit channel                                 |
+| DM the bot                             | Post anonymously via DM (safest)                                        |
 
 ### Anonymous posting
 
-An admin runs `!anonsetup` in a channel to make it the anonymous channel. After that, anyone can post anonymously.
+Uses two channels: a **submit** channel and an **output** channel. An admin runs `!anonsetup #submit-channel #output-channel` to configure the pair.
 
-**DM the bot** with your message. The bot posts it in the anon channel under a random pseudonym like `anon482913`. This is the safest method: works on every client, and no typing indicator ever appears in the anon channel.
+**How it works:** type `/anon <message>` in the submit channel. The bot deletes your message immediately and reposts it in the output channel after a random 1-3 minute delay, under a random pseudonym like `anon482913`. The delay breaks any timing correlation between who typed and what appeared.
 
-**Type `/anon <message>` in the anon channel.** The bot deletes your message and reposts it via webhook under a random pseudonym. On web and desktop, the fluxer client suppresses typing indicators for input starting with `/`, so nobody sees you type. **On mobile, typing indicators still show your name.** Use the DM method on mobile.
+The submit channel should have Read Message History disabled for `@everyone` so nobody can scroll back to see deleted messages. The admin sets this up in channel permissions.
 
-Each message gets a different random ID. The bot stores nothing about who sent what. The only thing in the database is which channel is the anon channel.
+Spoiler bars (`||like this||`) are optional. If you wrap your message in them, the bot strips them before reposting.
+
+**DM the bot** for maximum anonymity. Your message goes straight to the output channel with no delay, no typing indicator, and no message flash. Works on every client including mobile.
+
+Each message gets a different random ID. The bot stores nothing about who sent what. The database only tracks which channels are configured.
 
 ### Embed Command
 

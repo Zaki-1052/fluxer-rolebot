@@ -222,8 +222,23 @@ def delete_schedule(doc_id: int) -> bool:
 # --- Anon channel functions ---
 
 
+def set_anon_channels(
+    guild_id: int, submit_channel_id: int, output_channel_id: int
+) -> None:
+    """Store the submit and output channels for anonymous posting (one pair per guild)."""
+    Row = Query()
+    anon_table.upsert(
+        {
+            "guild_id": guild_id,
+            "submit_channel_id": submit_channel_id,
+            "channel_id": output_channel_id,
+        },
+        Row.guild_id == guild_id,
+    )
+
+
 def set_anon_channel(guild_id: int, channel_id: int) -> None:
-    """Store the anonymous posting channel for a guild (one per guild)."""
+    """Store a single anonymous posting channel for a guild (legacy/DM-only path)."""
     Row = Query()
     anon_table.upsert(
         {"guild_id": guild_id, "channel_id": channel_id},
@@ -231,8 +246,21 @@ def set_anon_channel(guild_id: int, channel_id: int) -> None:
     )
 
 
+def get_anon_channels(guild_id: int) -> dict | None:
+    """Return both submit and output channel IDs for a guild, or None."""
+    Row = Query()
+    results = anon_table.search(Row.guild_id == guild_id)
+    if not results:
+        return None
+    row = results[0]
+    return {
+        "submit_channel_id": row.get("submit_channel_id"),
+        "channel_id": row["channel_id"],
+    }
+
+
 def get_anon_channel(guild_id: int) -> int | None:
-    """Return the anon channel ID for a guild, or None."""
+    """Return the output anon channel ID for a guild, or None."""
     Row = Query()
     results = anon_table.search(Row.guild_id == guild_id)
     return results[0]["channel_id"] if results else None
@@ -241,7 +269,11 @@ def get_anon_channel(guild_id: int) -> int | None:
 def get_all_anon_channels() -> list[dict]:
     """Return all configured anon channels across all guilds."""
     return [
-        {"guild_id": r["guild_id"], "channel_id": r["channel_id"]}
+        {
+            "guild_id": r["guild_id"],
+            "channel_id": r["channel_id"],
+            "submit_channel_id": r.get("submit_channel_id"),
+        }
         for r in anon_table.all()
     ]
 
