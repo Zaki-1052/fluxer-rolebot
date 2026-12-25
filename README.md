@@ -56,6 +56,7 @@ Most commands require administrator permissions. The default prefix is `!` (conf
 | `!unschedule <id>`                     | Remove a scheduled message                                              |
 | `!embed <json or key=value>`           | Send a rich embed in the current channel (all users)                    |
 | `!anonsetup #submit #output`           | Configure the submit and output channels for anonymous posting (admin)  |
+| `!anondelay`                           | Toggle a random 1-3 min repost delay, off by default (admin)            |
 | `!anonremove`                          | Disable anonymous posting (admin)                                       |
 | `!anonhelp`                            | Show help for anonymous posting (all users)                             |
 | `/anon <message>`                      | Post anonymously via the submit channel                                 |
@@ -65,13 +66,15 @@ Most commands require administrator permissions. The default prefix is `!` (conf
 
 Uses two channels: a **submit** channel and an **output** channel. An admin runs `!anonsetup #submit-channel #output-channel` to configure the pair.
 
-**How it works:** type `/anon <message>` in the submit channel. The bot deletes your message immediately and reposts it in the output channel after a random 1-3 minute delay, under a random pseudonym like `anon482913`. The delay breaks any timing correlation between who typed and what appeared.
+**How it works:** type `/anon <message>` in the submit channel. The bot deletes your message immediately and reposts it in the output channel under a random pseudonym like `anon482913`.
 
 The submit channel should have Read Message History disabled for `@everyone` so nobody can scroll back to see deleted messages. The admin sets this up in channel permissions.
 
 Spoiler bars (`||like this||`) are optional. If you wrap your message in them, the bot strips them before reposting.
 
-**DM the bot** for maximum anonymity. Your message goes straight to the output channel with no delay, no typing indicator, and no message flash. Works on every client including mobile.
+**DM the bot** for maximum anonymity. Your message goes straight to the output channel with no typing indicator and no message flash. Works on every client including mobile.
+
+An admin can run `!anondelay` to toggle a random 1-3 minute delay between submission and repost. This is off by default. When on, it breaks any timing correlation between who typed and what appeared.
 
 Each message gets a different random ID. The bot stores nothing about who sent what. The database only tracks which channels are configured.
 

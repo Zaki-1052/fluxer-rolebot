@@ -13,6 +13,7 @@ from util.database import (
     get_all_anon_channels,
     get_anon_channels,
     set_anon_channels,
+    set_anon_delay,
 )
 from util.embed import make_embed
 
@@ -127,7 +128,11 @@ class Anon(Cog):
                 logger.error(f"Failed to delete original anon message: {e}")
                 return
 
-            asyncio.create_task(self._delayed_post(output_id, text))
+            if config.get("delay"):
+                asyncio.create_task(self._delayed_post(output_id, text))
+            else:
+                if not await self._post_anon(output_id, text):
+                    logger.error("Failed to post anonymous message via webhook")
             return
 
         # --- DM path ---
@@ -202,7 +207,7 @@ class Anon(Cog):
             f"**Submit channel:** <#{submit_channel_id}>\n"
             f"**Output channel:** <#{output_channel_id}>\n\n"
             "People type `/anon <message>` in the submit channel. "
-            "The bot deletes it and reposts anonymously in the output channel after a random delay (1-3 min).\n\n"
+            "The bot deletes it and reposts anonymously in the output channel.\n\n"
             "DMs to the bot still work too."
         ))
 
@@ -229,6 +234,33 @@ class Anon(Cog):
         await ctx.reply(embed=make_embed("Anonymous posting disabled. Both channels cleared."))
 
     @Cog.command()
+    async def anondelay(self, ctx: fluxer.Message):
+        """Toggle the random 1-3 minute repost delay (off by default)."""
+        if ctx.guild_id is None:
+            await ctx.reply(embed=make_embed("This command can only be used in a server."))
+            return
+        if not await is_admin(self.bot, ctx):
+            await ctx.reply(embed=make_embed("You need administrator permissions to use this command."))
+            return
+
+        config = get_anon_channels(ctx.guild_id)
+        if config is None:
+            await ctx.reply(embed=make_embed("No anonymous channels configured. Run `!anonsetup` first."))
+            return
+
+        new_state = not config.get("delay", False)
+        set_anon_delay(ctx.guild_id, new_state)
+
+        if new_state:
+            await ctx.reply(embed=make_embed(
+                "Delay **on**. Anonymous reposts will wait 1-3 minutes before appearing."
+            ))
+        else:
+            await ctx.reply(embed=make_embed(
+                "Delay **off**. Anonymous reposts appear immediately."
+            ))
+
+    @Cog.command()
     async def anonhelp(self, ctx: fluxer.Message):
         """Show help for anonymous posting."""
         prefix = self.bot.command_prefix
@@ -249,7 +281,7 @@ class Anon(Cog):
             f"{channel_line}\n\n"
             "**Two ways to post:**\n"
             "1. Type `/anon <message>` in the submit channel. The bot deletes your message "
-            "and reposts it in the output channel after a random 1-3 minute delay. "
+            "and reposts it in the output channel. "
             "Spoiler bars are optional and get stripped automatically.\n"
             "2. **DM the bot** directly. Your message goes to the output channel instantly. "
             "This is the safest option (no typing indicator, no message flash).\n\n"
@@ -257,6 +289,7 @@ class Anon(Cog):
             "The bot doesn't store who sent what.\n\n"
             "**Admin commands:**\n"
             f"`{prefix}anonsetup #submit #output` — configure both channels\n"
+            f"`{prefix}anondelay` — toggle a random 1-3 min delay on reposts (off by default)\n"
             f"`{prefix}anonremove` — disable anonymous posting"
         ))
 

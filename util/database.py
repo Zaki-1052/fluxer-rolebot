@@ -232,9 +232,17 @@ def set_anon_channels(
             "guild_id": guild_id,
             "submit_channel_id": submit_channel_id,
             "channel_id": output_channel_id,
+            "delay": False,
         },
         Row.guild_id == guild_id,
     )
+
+
+def set_anon_delay(guild_id: int, enabled: bool) -> bool:
+    """Toggle the random repost delay for a guild. Returns False if no config exists."""
+    Row = Query()
+    updated = anon_table.update({"delay": enabled}, Row.guild_id == guild_id)
+    return len(updated) > 0
 
 
 def set_anon_channel(guild_id: int, channel_id: int) -> None:
@@ -247,7 +255,7 @@ def set_anon_channel(guild_id: int, channel_id: int) -> None:
 
 
 def get_anon_channels(guild_id: int) -> dict | None:
-    """Return both submit and output channel IDs for a guild, or None."""
+    """Return submit/output channel IDs and delay flag for a guild, or None."""
     Row = Query()
     results = anon_table.search(Row.guild_id == guild_id)
     if not results:
@@ -256,6 +264,7 @@ def get_anon_channels(guild_id: int) -> dict | None:
     return {
         "submit_channel_id": row.get("submit_channel_id"),
         "channel_id": row["channel_id"],
+        "delay": row.get("delay", False),
     }
 
 
